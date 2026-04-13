@@ -127,18 +127,18 @@ let reset_stats_counters t = Mirage_net.Stats.reset t.stats
 let rec read t buf =
   let process () =
     if not (Unikraft_os.Main.Uk_engine.data_on_netdev t.id) then
-      Lwt.return (Error `Continue)
+      Error `Continue
     else (
       assert (buf.Cstruct.off = 0);
       match uk_netdev_rx t.netif buf.Cstruct.buffer buf.Cstruct.len with
-      | Ok 0 -> Lwt.return (Error `Continue)
+      | Ok 0 -> Error `Continue
       | Ok size ->
           Mirage_net.Stats.rx t.stats (Int64.of_int size);
           Metrics.add t.metrics (fun x -> x t.id) (fun d -> d t.stats);
-          Lwt.return (Ok buf)
-      | Error msg -> Lwt.return (Error (`Generic_error msg)))
+          Ok buf
+      | Error msg -> Error (`Generic_error msg))
   in
-  process () >>= function
+  match process () with
   | Error `Continue ->
       Unikraft_os.Main.Uk_engine.wait_for_work_netdev t.id >>= fun () ->
       read t buf
